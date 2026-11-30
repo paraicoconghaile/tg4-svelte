@@ -13,8 +13,11 @@ function isRegion(value: unknown): value is Region {
 }
 
 export const geoCookieHandle: Handle = async ({ event, resolve }) => {
-    // EPG is region-independent
-    if (event.url.pathname === '/api/epg') {
+    // Region-independent pages and endpoints
+    const pathname = event.url.pathname;
+
+    if (pathname === '/api/epg' || /^\/(ga|en)\/player\/live\/[^/]+(?:\/__data\.json)?\/?$/.test(pathname) || /^\/ga\/(sceideal-an-lae|sceideal-cula4)(?:\/__data\.json)?\/?$/.test(pathname) ||
+        /^\/en\/(daily-schedule|cula4-schedule)(?:\/__data\.json)?\/?$/.test(pathname)) {
         event.locals.region = FALLBACK_REGION;
         return resolve(event);
     }

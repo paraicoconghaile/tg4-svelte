@@ -1,10 +1,15 @@
 import { loadSearchCollection } from '$lib/api/search';
 
-export async function load({ params, fetch, setHeaders }) {
-    try {
-        const collection = await loadSearchCollection(fetch);
+export async function load({ params, fetch, setHeaders, locals }) {
+    setHeaders({
+        'Cache-Control': 'no-store'
+    });
 
-        setHeaders({'Cache-Control': 'public, max-age=0, s-maxage=900'});
+    try {
+        const collection = await loadSearchCollection(
+            fetch,
+            locals.region
+        );
 
         return {
             lang: params.lang,
@@ -13,8 +18,6 @@ export async function load({ params, fetch, setHeaders }) {
         };
     } catch (err) {
         console.error('Search collection error:', err);
-
-        setHeaders({'Cache-Control': 'no-store'});
 
         // Keep the Search page available if the API fails
         return {

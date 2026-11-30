@@ -1,6 +1,5 @@
 <script lang="ts">
     import { withBase } from '$lib/utils/paths';
-    import { searchAdvanced } from '$lib/api/search';
 
     let { data } = $props();
 
@@ -43,13 +42,33 @@
 
         const timer = setTimeout(async () => {
             try {
-                const response = await searchAdvanced(fetch, {
-                    query,
-                    category: category || undefined,
-                    subtitleLanguage: subtitleLanguage || undefined,
-                    contentRating: contentRating || undefined,
-                    types: types || undefined
-                });
+                const params = new URLSearchParams({ query });
+
+                if (category) {
+                    params.set('category', category);
+                }
+
+                if (subtitleLanguage) {
+                    params.set('subtitleLanguage', subtitleLanguage);
+                }
+
+                if (contentRating) {
+                    params.set('contentRating', contentRating);
+                }
+
+                if (types) {
+                    params.set('types', types);
+                }
+
+                const res = await fetch(
+                    withBase(`/api/search?${params}`)
+                );
+
+                if (!res.ok) {
+                    throw new Error('Unable to perform search');
+                }
+
+                const response = await res.json();
 
                 if (!cancelled) {
                     results = response.results ?? [];
