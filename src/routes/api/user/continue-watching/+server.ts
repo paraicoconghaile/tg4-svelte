@@ -2,15 +2,10 @@ import { json } from '@sveltejs/kit';
 import { getContinueWatching } from '$lib/api/tg4_1';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ cookies, setHeaders, url }) => {
+export const GET: RequestHandler = async ({ cookies, setHeaders }) => {
     setHeaders({
         'cache-control': 'private, no-store'
     });
-
-    // Continue Watching is currently supported on production only
-    if (url.hostname !== 'www.tg4.ie') {
-        return json([]);
-    }
 
     const peachSid = cookies.get('identity.provider.sid');
 
