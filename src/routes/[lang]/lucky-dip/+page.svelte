@@ -111,6 +111,35 @@
         return subtitleLanguages[lang]?.[code] ?? code;
     }
     
+    async function loadLuckyDip() {
+        isLoading = true;
+        loadError = '';
+
+        try {
+            const response = await fetch(withBase('/api/lucky-dip'), {
+                cache: 'no-store'
+            });
+
+            if (!response.ok) {
+                throw new Error(`Lucky Dip request failed: ${response.status}`);
+            }
+
+            const result = await response.json();
+
+            luckyDip.set(result);
+            item = result;
+
+        } catch (error) {
+            console.error('Unable to load Lucky Dip:', error);
+
+            loadError = isIrish
+                ? 'Bain triail eile as.'
+                : 'Unable to load Lucky Dip. Please try again.';
+        } finally {
+            isLoading = false;
+        }
+    }
+
     onMount(async () => {
         const params = new URLSearchParams(window.location.search);
         const forceNew = params.get('new') === 'true';
@@ -122,29 +151,13 @@
             return;
         }
 
-        try {
-            const response = await fetch(withBase('/api/lucky-dip'));
+        await loadLuckyDip();
 
-            if (!response.ok) {
-                throw new Error(`Lucky Dip request failed: ${response.status}`);
-            }
-
-            const result = await response.json();
-
-            luckyDip.set(result);
-            item = result;
-
-            // Remove the flag so switching languages reuses this recommendation.
-            if (forceNew) {
-                const url = new URL(window.location.href);
-                url.searchParams.delete('new');
-                window.history.replaceState({}, '', url);
-            }
-        } catch (error) {
-            console.error('Unable to load Lucky Dip:', error);
-            loadError = 'Unable to load Lucky Dip. Please try again.';
-        } finally {
-            isLoading = false;
+        // Remove the flag so switching languages reuses this recommendation.
+        if (forceNew && !loadError) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('new');
+            window.history.replaceState(window.history.state, '', url);
         }
     });
 </script>
@@ -196,6 +209,15 @@
                             </a>
                         {/if}
                     </div>
+                    <div class="hero-button">
+                        <button class="lucky-dip-again" onclick={loadLuckyDip} disabled={isLoading}>
+                            {#if isLoading}
+                                {isIrish ? 'Ag lódáil...' : 'Loading...'}
+                            {:else}
+                                {isIrish ? 'Bain triail eile as' : 'Go Again'}
+                            {/if}
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -215,8 +237,23 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
 }
+
+.lucky-dip-again {
+    background-color: #FFFFFF;
+    color: #2b2a2a;
+    border: 1px solid #fff;
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lucky-dip-again:hover:not(:disabled) {
+    background-color: #FFFFFF;
+    color: var(--tg4-pink);
+}
 </style>
 
-<pre>
-{JSON.stringify(data.luckyDip, null, 2)}
-</pre>
+<!-- <pre>
+{JSON.stringify(item, null, 2)}
+</pre> -->

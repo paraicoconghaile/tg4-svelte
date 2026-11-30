@@ -4,9 +4,26 @@ import { error } from '@sveltejs/kit';
 const API_KEY = env.TG4_API_KEY;
 const NEW_API_KEY = env.TG4_NEW_API_KEY;
 
+// Shared API configuration
+const API_TIMEOUT = 5_000;
+const API_RETRY_DELAY = 30_000;
+
+// Content cache lifetimes
 const RAILS_CACHE_TTL = 60_000;
-const RAILS_RETRY_DELAY = 30_000;
-const RAILS_TIMEOUT = 5_000;
+const CATEGORY_RAILS_CACHE_TTL = 60_000;
+const DISCOVER_RAILS_CACHE_TTL = 60_000;
+const GENRE_CACHE_TTL = 5 * 60_000;
+const SERIES_CACHE_TTL = 5 * 60_000;
+const EPISODES_CACHE_TTL = 2 * 60_000;
+
+// Existing Rails configuration
+const RAILS_RETRY_DELAY = API_RETRY_DELAY;
+const RAILS_TIMEOUT = API_TIMEOUT;
+
+const API_CACHE_MAX_ENTRIES = 500;
+const API_MAX_STALE_AGE = 5 * 60_000;
+
+const API_RETRY_MAX_ENTRIES = 500;
 
 type Region = 'IOI' | 'WW';
 
@@ -119,16 +136,87 @@ const apiCache = new Map<string, {
 
 const pendingRequests = new Map<string, Promise<any>>();
 
+const apiRetryCooldowns = new Map<string, number>();
+
+function setApiRetryCooldown(key: string) {
+    const now = Date.now();
+
+    // Remove expired cooldowns
+    for (const [cacheKey, retryAfter] of apiRetryCooldowns) {
+        if (now >= retryAfter) {
+            apiRetryCooldowns.delete(cacheKey);
+        }
+    }
+
+    apiRetryCooldowns.delete(key);
+    apiRetryCooldowns.set(key, now + API_RETRY_DELAY);
+
+    // Prevent unlimited memory growth
+    while (apiRetryCooldowns.size > API_RETRY_MAX_ENTRIES) {
+        const oldestKey = apiRetryCooldowns.keys().next().value;
+
+        if (oldestKey === undefined) break;
+
+        apiRetryCooldowns.delete(oldestKey);
+    }
+}
+
+function enforceApiCacheLimit() {
+    while (apiCache.size > API_CACHE_MAX_ENTRIES) {
+        const oldestKey = apiCache.keys().next().value;
+
+        if (oldestKey === undefined) break;
+
+        apiCache.delete(oldestKey);
+    }
+}
+
+function canServeStale(expires: number): boolean {
+    return Date.now() < expires + API_MAX_STALE_AGE;
+}
+
+function isTemporaryApiFailure(error: unknown): boolean {
+    if (error instanceof Tg4ApiError) {
+        return (
+            error.status === 408 ||
+            error.status === 429 ||
+            (error.status >= 500 && error.status <= 599)
+        );
+    }
+
+    return (
+        error instanceof TypeError ||
+        (
+            error instanceof Error &&
+            ['TimeoutError', 'AbortError'].includes(error.name)
+        )
+    );
+}
+
 async function getCachedApiData(key: string, url: string, ttl: number, notFoundOn400 = false, region?: Region) {
     const now = Date.now();
     const cached = apiCache.get(key);
 
     if (cached && now < cached.expires) {
+        // Move recently accessed entry to the end of the Map
+        apiCache.delete(key);
+        apiCache.set(key, cached);
+
         return structuredClone(cached.data);
     }
 
-    if (cached && now < cached.retryAfter) {
+    if (cached && now < cached.retryAfter && canServeStale(cached.expires)) {
         return structuredClone(cached.data);
+    }
+
+    const retryAfter = apiRetryCooldowns.get(key);
+
+    if (retryAfter !== undefined) {
+        if (now < retryAfter) {
+            throw new Tg4ApiError(503, 'API temporarily unavailable');
+        }
+
+        apiRetryCooldowns.delete(key);
     }
 
     let pending = pendingRequests.get(key);
@@ -142,18 +230,29 @@ async function getCachedApiData(key: string, url: string, ttl: number, notFoundO
                         'x-api-key': API_KEY,
                         ...(region ? { 'X-TG4-Region': region } : {})
                     },
-                    signal: AbortSignal.timeout(5000)
+                    signal: AbortSignal.timeout(API_TIMEOUT)
                 });
 
                 if (!response.ok) {
                     if (notFoundOn400 && [400, 404, 410].includes(response.status)) {
+                        apiCache.delete(key);
+
+                        console.warn(`Unavailable content removed from cache: ${key}`, {
+                            status: response.status
+                        });
+
                         return null;
                     }
 
-                    throw new Error(`API Error: ${response.status}`);
+                    throw new Tg4ApiError(response.status);
                 }
 
                 const data = await response.json();
+
+                apiRetryCooldowns.delete(key);
+
+                // Move refreshed entry to the end of the Map
+                apiCache.delete(key);
 
                 apiCache.set(key, {
                     data,
@@ -161,19 +260,40 @@ async function getCachedApiData(key: string, url: string, ttl: number, notFoundO
                     retryAfter: 0
                 });
 
+                enforceApiCacheLimit();
+
                 return data;
             } catch (error) {
                 console.error(`API request failed: ${key}`, error);
 
-                if (cached) {
+                if (!isTemporaryApiFailure(error)) {
+                    apiCache.delete(key);
+
+                    console.warn(`Non-transient API failure: ${key}`);
+
+                    throw error;
+                }
+
+                if (cached && canServeStale(cached.expires)) {
+                    apiCache.delete(key);
+
                     apiCache.set(key, {
                         ...cached,
-                        retryAfter: Date.now() + 30_000
+                        retryAfter: Date.now() + API_RETRY_DELAY
                     });
+
+                    enforceApiCacheLimit();
 
                     console.warn(`Serving stale cache: ${key}`);
                     return cached.data;
                 }
+
+                if (cached) {
+                    apiCache.delete(key);
+                    console.warn(`Stale cache expired: ${key}`);
+                }
+
+                setApiRetryCooldown(key);
 
                 throw error;
             }
@@ -194,7 +314,7 @@ export async function getGenre(genre: string, skip = 0, limit = 24, region: Regi
     return getCachedApiData(
         `genre:${region}:${genre}:${skip}:${limit}`,
         url,
-        5 * 60_000,
+        GENRE_CACHE_TTL,
         false,
         region
     );
@@ -207,7 +327,7 @@ export async function getSeriesVideos(seriesTitle: string, seasonNumber: number,
     return getCachedApiData(
         `episodes:${region}:${seriesTitle}:${seasonNumber}`,
         url,
-        2 * 60_000,
+        EPISODES_CACHE_TTL,
         true,
         region
     );
@@ -216,14 +336,13 @@ export async function getSeriesVideos(seriesTitle: string, seasonNumber: number,
 export async function getVideo(videoId: string) {
     const url = `https://api.tg4dev.com/api/videos/${videoId}`;
 
-    const result = await fetchTg4Api(url,
-        {
-            headers: {
-                'Content-Type': 'application/json',
-                'x-api-key': API_KEY
-            }
-        }
-    );
+    const result = await fetchTg4Api(url, {
+        headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': API_KEY
+        },
+        signal: AbortSignal.timeout(API_TIMEOUT)
+    });
 
     //console.log('Video territory:', result.territory);
 
@@ -239,7 +358,7 @@ export async function getVideoWithTerritory(videoId: string, region: Region = 'W
             'x-api-key': API_KEY,
             'X-TG4-Region': region
         },
-        signal: AbortSignal.timeout(5000)
+        signal: AbortSignal.timeout(API_TIMEOUT)
     });
 }
 
@@ -249,7 +368,7 @@ export async function getSeries(slug: string, region: Region = 'WW') {
     return getCachedApiData(
         `series:${region}:${slug}`,
         url,
-        5 * 60_000,
+        SERIES_CACHE_TTL,
         true,
         region
     );
@@ -259,11 +378,7 @@ export async function getRails(region: Region = 'WW') {
     const cache = railsCaches[region];
     const now = Date.now();
 
-    console.log('*** GET RAILS CALLED ***', {
-        region,
-        cached: !!cache.cachedRails,
-        pending: !!cache.pendingRails
-    });
+    //console.log('*** GET RAILS CALLED ***', {region, cached: !!cache.cachedRails, pending: !!cache.pendingRails});
 
     // Return valid cached rails while fresh
     if (cache.cachedRails && now < cache.cacheExpires) {
@@ -272,7 +387,14 @@ export async function getRails(region: Region = 'WW') {
 
     // During an API outage, avoid repeated retries
     if (now < cache.retryAfter) {
-        return structuredClone(cache.cachedRails ?? { rails: [] });
+        if (
+            cache.cachedRails &&
+            canServeStale(cache.cacheExpires)
+        ) {
+            return structuredClone(cache.cachedRails);
+        }
+
+        return { rails: [] };
     }
 
     // Share one API request between simultaneous callers in the same region
@@ -291,7 +413,7 @@ export async function getRails(region: Region = 'WW') {
                 });
 
                 if (!response.ok) {
-                    throw new Error(`Rails API Error: ${response.status}`);
+                    throw new Tg4ApiError(response.status);
                 }
 
                 const data = await response.json();
@@ -312,9 +434,24 @@ export async function getRails(region: Region = 'WW') {
 
                 cache.retryAfter = Date.now() + RAILS_RETRY_DELAY;
 
-                if (cache.cachedRails) {
+                if (!isTemporaryApiFailure(error)) {
+                    cache.cachedRails = null;
+                    cache.cacheExpires = 0;
+
+                    console.warn(`Non-transient Rails API failure (${region})`);
+
+                    return { rails: [] };
+                }
+
+                if (cache.cachedRails && canServeStale(cache.cacheExpires)) {
                     console.warn(`Serving last-known-good Rails data (${region})`);
                     return cache.cachedRails;
+                }
+
+                if (cache.cachedRails) {
+                    console.warn(`Stale Rails cache expired (${region})`);
+                    cache.cachedRails = null;
+                    cache.cacheExpires = 0;
                 }
 
                 console.warn(`No Rails cache available (${region}) — serving empty rails`);
@@ -338,7 +475,8 @@ export async function getCurrentEPG() {
         headers: {
             'Content-Type': 'application/json',
             'x-api-key': API_KEY
-        }
+        },
+        signal: AbortSignal.timeout(API_TIMEOUT)
     });
 
     if (!response.ok) {
@@ -366,7 +504,7 @@ export async function getCategoryRails(category: string, region: Region = 'WW') 
     return getCachedApiData(
         `category-rails:${region}:${category}`,
         url,
-        60_000,
+        CATEGORY_RAILS_CACHE_TTL,
         false,
         region
     );
@@ -379,7 +517,8 @@ export async function getContinueWatching(peachSid: string, region: Region = 'WW
         headers: {
             'Content-Type': 'application/json',
             'X-Peach-Authorization': `sessionToken ${peachSid}`
-        }
+        },
+        signal: AbortSignal.timeout(API_TIMEOUT)
     });
 
     if (response.status === 401) {
@@ -410,7 +549,8 @@ export async function getBookmarks(peachSid: string, skip = 0, limit = 20) {
         headers: {
             'Content-Type': 'application/json',
             'X-Peach-Authorization': `sessionToken ${peachSid}`
-        }
+        },
+        signal: AbortSignal.timeout(API_TIMEOUT)
     });
 
     if (response.status === 401) {
@@ -438,7 +578,8 @@ export async function getHistory(peachSid: string) {
         headers: {
             'Content-Type': 'application/json',
             'X-Peach-Authorization': `sessionToken ${peachSid}`
-        }
+        },
+        signal: AbortSignal.timeout(API_TIMEOUT)
     });
 
     if (response.status === 401) {
@@ -465,7 +606,7 @@ export async function getDiscoverRails(region: Region = 'WW') {
     return getCachedApiData(
         `discover-rails:${region}`,
         url,
-        60_000,
+        DISCOVER_RAILS_CACHE_TTL,
         false,
         region
     );
