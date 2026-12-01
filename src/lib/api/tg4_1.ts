@@ -115,6 +115,10 @@ async function fetchTg4Api<T>(url: string, init?: RequestInit): Promise<Tg4ApiRe
     const response = await fetch(url, init);
 
     if (!response.ok) {
+        if (response.status === 451) {
+            error(451, 'Content not available in your region');
+        }
+
         if ([400, 404, 410].includes(response.status)) {
             throw error(404, 'Content not found');
         }

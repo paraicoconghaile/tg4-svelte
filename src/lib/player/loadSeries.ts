@@ -5,6 +5,10 @@ async function getSeriesVideosOr404(slug: string, seasonNumber: number, region: 
     try {
         return await getSeriesVideos(slug, seasonNumber, region);
     } catch (err) {
+        if (err instanceof Tg4ApiError && err.status === 451) {
+            error(451, 'Content not available in your region');
+        }
+
         if (
             err instanceof Tg4ApiError &&
             [400, 404, 410].includes(err.status)
@@ -22,10 +26,11 @@ export async function loadSeries(slug: string, lang: string, region: App.Locals[
     try {
         series = await getSeries(slug, region);
     } catch (err) {
-        if (
-            err instanceof Tg4ApiError &&
-            [400, 404, 410].includes(err.status)
-        ) {
+        if (err instanceof Tg4ApiError && err.status === 451) {
+            error(451, 'Content not available in your region');
+        }
+
+        if (err instanceof Tg4ApiError && [400, 404, 410].includes(err.status)) {
             error(404, 'Series not found');
         }
 

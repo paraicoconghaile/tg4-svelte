@@ -6,15 +6,9 @@
         page.url.pathname.includes('/player/live/')
     );
 
-    let isIrish = $derived(
-        page.url.pathname.startsWith('/ga/')
-    );
+    let isIrish = $derived(page.url.pathname === '/ga' || page.url.pathname.startsWith('/ga/'));
 
-    let fallbackUrl = $derived(
-        isIrish
-            ? 'https://dev.tg4.ie/ga/player/feach-beo/eile/'
-            : 'https://dev.tg4.ie/en/player/watch-live/other/'
-    );
+    let fallbackUrl = $derived(isIrish ? 'https://dev.tg4.ie/ga/player/feach-beo/eile/' : 'https://dev.tg4.ie/en/player/watch-live/other/');
 </script>
 
 <svelte:head>
@@ -25,9 +19,24 @@
 <div class="error-page">
     <h1>{page.status}</h1>
 
-    {#if isLiveError}
+    {#if page.status === 451}
         <p>
-            {isIrish ? 'Tá fadhb againn leis an sruth beo faoi láthair.' : 'We are experiencing problems with the live stream.'}
+            {isIrish
+                ? 'Níl an clár seo ar fáil i do réigiún.'
+                : 'This programme is not available in your region.'}
+        </p>
+
+        <p>
+            <a href={isIrish ? '/ga' : '/en'} class="language-switch">
+                {isIrish ? 'Baile' : 'Home'}
+            </a>
+        </p>
+
+    {:else if isLiveError}
+        <p>
+            {isIrish
+                ? 'Tá fadhb againn leis an sruth beo faoi láthair.'
+                : 'We are experiencing problems with the live stream.'}
         </p>
 
         <p>
@@ -35,14 +44,17 @@
                 {isIrish ? 'Féach ar TG4 Beo' : 'Watch TG4 Live'}
             </a>
         </p>
+
     {:else}
         <p>{page.error?.message ?? 'Something went wrong.'}</p>
+
         <p>
-            <a href="/" class="language-switch">Home</a>
+            <a href={isIrish ? '/ga' : '/en'} class="language-switch">
+                {isIrish ? 'Baile' : 'Home'}
+            </a>
         </p>
     {/if}
 </div>
-
 
 <style>
 .error-page {

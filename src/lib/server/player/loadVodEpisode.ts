@@ -103,10 +103,24 @@ export async function loadVodEpisode({params, locals, setHeaders}: RequestEvent)
         slug: rawVideo.series?.slug ?? null
     };
 
-    const rawEpisodes =
-        video.slug && video.seriesNumber != null
-        ? await getSeriesVideos(video.slug, Number(video.seriesNumber), locals.region)
-        : null;
+    let rawEpisodes = null;
+
+    if (video.slug && video.seriesNumber != null) {
+        try {
+            rawEpisodes = await getSeriesVideos(
+                video.slug,
+                Number(video.seriesNumber),
+                locals.region
+            );
+        } catch (err) {
+            console.warn('Related episodes unavailable:', {
+                slug: video.slug,
+                season: video.seriesNumber,
+                region: locals.region,
+                error: err instanceof Error ? err.message : String(err)
+            });
+        }
+    }
 
     //console.log('RAW EPISODES:', JSON.stringify(rawEpisodes, null, 2));
 
