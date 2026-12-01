@@ -73,6 +73,8 @@
     let currentProgrammeKey = $state('');
     let npawPromise: Promise<void> | null = null;
 
+    let currentNpawProgrammeKey = '';
+
     let nSdkInstance: any = null;
     let nielsenLoaded = false;
     let nielsenEnded = false;
@@ -166,7 +168,7 @@
 
             peachCollector.sendPageViewEvent();
 
-            console.log('*** LIVE PEACH INITIALISED ***');
+            //console.log('*** LIVE PEACH INITIALISED ***');
 
         } catch (error) {
             console.error('Live PEACH initialisation failed:', error);
@@ -217,10 +219,10 @@
                 previous.metadata
             );
 
-            console.log('*** LIVE PEACH PROGRAMME STOPPED ***', {
+            /* console.log('*** LIVE PEACH PROGRAMME STOPPED ***', {
                 key: previous.key,
                 materialId: previous.materialId
-            });
+            }); */
 
         } catch (error) {
             console.error('LIVE PEACH STOP failed:', error);
@@ -230,14 +232,14 @@
     }
 
     function playPeachProgramme() {
-        console.log('*** PEACH PLAY DEBUG ***', {
+        /* console.log('*** PEACH PLAY DEBUG ***', {
             collector: !!peachCollector,
             programme: currentPeachProgramme?.key,
             started: currentPeachProgramme?.started,
             player: !!player,
             paused: player?.paused?.(),
             disposed: player?.isDisposed?.()
-        });
+        }); */
 
         if (!peachCollector || !currentPeachProgramme) return;
         if (currentPeachProgramme.started && !currentPeachProgramme.paused) return;
@@ -256,10 +258,10 @@
             programme.started = true;
             programme.paused = false;
 
-            console.log('*** LIVE PEACH PLAY ***', {
+            /* console.log('*** LIVE PEACH PLAY ***', {
                 key: programme.key,
                 materialId: programme.materialId
-            });
+            }); */
         } catch (error) {
             console.error('LIVE PEACH PLAY failed:', error);
         }
@@ -281,10 +283,10 @@
 
             programme.paused = true;
 
-            console.log('*** LIVE PEACH PAUSE ***', {
+            /* console.log('*** LIVE PEACH PAUSE ***', {
                 key: programme.key,
                 materialId: programme.materialId
-            });
+            }); */
 
         } catch (error) {
             console.error('LIVE PEACH PAUSE failed:', error);
@@ -307,10 +309,10 @@
                 programme.metadata
             );
 
-            console.log('*** LIVE PEACH HEARTBEAT ***', {
+            /* console.log('*** LIVE PEACH HEARTBEAT ***', {
                 key: programme.key,
                 materialId: programme.materialId
-            });
+            }); */
         }, 60000);
     }
 
@@ -357,11 +359,11 @@
                 programme.metadata
             );
 
-            console.log('*** LIVE PEACH SEEK ***', {
+            /* console.log('*** LIVE PEACH SEEK ***', {
                 key: programme.key,
                 materialId: programme.materialId,
                 position: player.currentTime()
-            });
+            }); */
         } catch (error) {
             console.error('LIVE PEACH SEEK failed:', error);
         }
@@ -477,7 +479,7 @@
             const isNewProgramme = programmeKey !== currentProgrammeKey;
 
             if (isNewProgramme) {
-                /* */ console.log('*** NEW TG4 PROGRAMME ***', {
+                /* console.log('*** NEW TG4 PROGRAMME ***', {
                     programmeKey,
                     scode: metadata.scode,
                     pcode: metadata.pcode,
@@ -485,7 +487,7 @@
                     title: metadata.prog_title,
                     episodeNumber: metadata.episode_number,
                     seriesNumber: metadata.series_number
-                });
+                }); */
 
                 currentProgrammeKey = programmeKey;
                 currentProgramme = metadata;
@@ -500,12 +502,12 @@
                     stopPeachProgramme();
                 }
 
-                console.log('*** PEACH METADATA DEBUG ***', {
+                /* console.log('*** PEACH METADATA DEBUG ***', {
                     programmeKey,
                     collectorReady: !!peachCollector,
                     isNewProgramme,
                     currentPeachKey: currentPeachProgramme?.key
-                });
+                }); */
 
                 const peachData = buildPeachLiveMetadata(metadata);
 
@@ -528,7 +530,7 @@
                         paused: player?.paused?.()
                     }); */
 
-                    console.log('*** PEACH AFTER PLAY ***', {
+                    /* console.log('*** PEACH AFTER PLAY ***', {
                         key: currentPeachProgramme?.key,
                         started: currentPeachProgramme?.started
                     });
@@ -536,7 +538,7 @@
                     console.log('*** LIVE PEACH PROGRAMME STORED ***', {
                         key: currentPeachProgramme.key,
                         materialId: currentPeachProgramme.materialId
-                    });
+                    }); */
                 }
 
                 updateNielsenMetadata(metadata);
@@ -587,8 +589,21 @@
     }
 
     async function initialiseNpaw() {
+        const thisInit = initId;
+        const thisPlayer = player;
+
         try {
             await loadNpaw();
+
+            if (
+                destroyed ||
+                thisInit !== initId ||
+                !thisPlayer ||
+                thisPlayer !== player ||
+                thisPlayer.isDisposed?.()
+            ) {
+                return;
+            }
 
             const youbora = (window as any).youbora;
 
@@ -605,14 +620,40 @@
             });
 
             (window as any).plugin.setAdapter(
-                new youbora.adapters.BrightcoveVideojs(player)
+                new youbora.adapters.BrightcoveVideojs(thisPlayer)
             );
 
-            //console.log('*** NPAW INITIALISED ***');
+            currentNpawProgrammeKey = '';
+
+            if (currentProgramme) {
+                updateNpawMetadata(currentProgramme);
+            }
+
+            console.log('*** NPAW INITIALISED ***');
 
         } catch (error) {
             console.error('NPAW initialisation failed:', error);
         }
+    }
+
+    function getProgrammeTitle(metadata: LiveProgramme): string {
+        let title = metadata.series_title || '';
+
+        const series = metadata.series_number?.trim();
+        const episode = metadata.episode_number?.trim();
+
+        const hasSeries = series && series.toUpperCase() !== 'NONE';
+        const hasEpisode = episode && episode.toUpperCase() !== 'NONE';
+
+        if (hasSeries) {
+            title += ` S${series}`;
+        }
+
+        if (hasEpisode) {
+            title += hasSeries ? `-E${episode}` : ` E${episode}`;
+        }
+
+        return title;
     }
 
     function updateNpawMetadata(metadata: LiveProgramme) {
@@ -623,27 +664,44 @@
             return;
         }
 
-        plugin.setOptions({
-            'content.id': metadata.pcode,
-            'content.title': metadata.series_title,
-            'content.episodeTitle': metadata.prog_title,
-            'content.season': metadata.series_number,
-            'content.program': metadata.episode_number,
-            'content.genre': metadata.genre,
-            'content.customDimension.1': metadata.scode,
-            'content.customDimension.2': metadata.pcode
-        });
+        const programmeKey = `${metadata.scode}-${metadata.pcode}`;
 
-        /* */ console.log('*** NPAW METADATA UPDATED ***', {
-            id: metadata.pcode,
-            title: metadata.series_title,
-            episodeTitle: metadata.prog_title,
-            season: metadata.series_number,
-            episode: metadata.episode_number,
-            genre: metadata.genre,
-            scode: metadata.scode,
-            pcode: metadata.pcode
-        });
+        if (programmeKey === currentNpawProgrammeKey) {
+            return;
+        }
+
+        try {
+            plugin.fireStop();
+
+            plugin.setOptions({
+                'content.id': metadata.pcode,
+                'content.title': getProgrammeTitle(metadata),
+                'content.episodeTitle': metadata.prog_title,
+                'content.season': metadata.series_number,
+                'content.program': metadata.episode_number,
+                'content.genre': metadata.genre,
+                'content.customDimension.1': metadata.scode,
+                'content.customDimension.2': metadata.pcode
+            });
+
+            plugin.getAdapter()?.fireStart();
+
+            currentNpawProgrammeKey = programmeKey;
+
+            /* console.log('*** NPAW METADATA UPDATED ***', {
+                id: metadata.pcode,
+                title: metadata.series_title,
+                episodeTitle: metadata.prog_title,
+                season: metadata.series_number,
+                episode: metadata.episode_number,
+                genre: metadata.genre,
+                scode: metadata.scode,
+                pcode: metadata.pcode
+            }); */
+
+        } catch (error) {
+            console.error('NPAW programme update failed:', error);
+        }
     }
 
     function updateNielsenMetadata(metadata: LiveProgramme) {
@@ -686,7 +744,7 @@
         nielsenData = {
             type: 'content',
             assetid: metadata.pcode,
-            program: metadata.series_title || '',
+            program: getProgrammeTitle(metadata),
             title: metadata.prog_title || '',
             length: length,
             airdate: airdate,
@@ -696,7 +754,7 @@
             segC: 'TG4 Player'
         };
 
-        console.log('*** NIELSEN METADATA UPDATED ***', nielsenData);
+        //console.log('*** NIELSEN METADATA UPDATED ***', nielsenData);
 
         nSdkInstance.ggPM('loadMetadata', nielsenData);
 
