@@ -3,6 +3,8 @@
     import { onMount, onDestroy } from 'svelte';
     import { withBase } from '$lib/utils/paths';
     import LiveCarousel from '$lib/components/rails/LiveCarousel.svelte';
+    import Seo from '$lib/components/seo/Seo.svelte';
+    import StructuredData from '$lib/components/seo/StructuredData.svelte';
 
     let { data } = $props();
 
@@ -1135,6 +1137,17 @@
 
     //console.log('Live Data:', data);
 </script>
+
+<Seo
+    title={data.seo.title}
+    description={data.seo.description}
+    canonicalUrl={data.seo.canonicalUrl}
+    lang={data.lang}
+    alternateGaUrl={data.seo.alternateGaUrl}
+    alternateEnUrl={data.seo.alternateEnUrl}
+/>
+
+<StructuredData schema={data.schema} />
 
 <section class="live-page">
     <LiveCarousel
