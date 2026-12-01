@@ -152,6 +152,15 @@
                     {@const isSeries = item.type === 'SERIES'}
                     {@const content = isSeries ? item.series : item.video ?? item}
 
+                    {@const startAt = Number(content.playbackLastPosition ?? 0)}
+                    {@const resumeQuery =
+                        rail.type === 'CONTINUE_WATCHING' &&
+                        Number.isFinite(startAt) &&
+                        startAt > 0
+                            ? `?startAt=${Math.floor(startAt)}`
+                            : ''
+                    }
+
                     {@const image = rail.showItemsAsBoxset
                         ? (content.boxsetImage?.original ?? content.image?.original)
                         : (content.mainImage?.large ?? content.image?.large)
@@ -189,7 +198,7 @@
                                 {/if}
                             </a>
                         {:else}
-                            <a href={withBase(`/${isIrish ? 'ga' : 'en'}/player/${content.vid}`)}>
+                            <a href={withBase(`/${isIrish ? 'ga' : 'en'}/player/${content.vid}${resumeQuery}`)}>
                                 <div class="image-wrapper">
                                     <img src={image} alt={name} />
 
