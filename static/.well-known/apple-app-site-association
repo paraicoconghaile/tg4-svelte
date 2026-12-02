@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+    {
+      "appID": "68S983Y4LL.com.tg4.tg4player",
+      "paths": ["/en/player/*", "/ga/player/*"]
+    }
+    ]
+  }
+}

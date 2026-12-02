@@ -1,0 +1,9 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "ie.bytes.tg4.tg4videoapp",
+    "sha256_cert_fingerprints":
+    ["FA:75:AC:3C:61:16:B5:47:6C:F1:31:47:67:33:C0:EA:20:53:74:1C:04:91:82:84:62:D8:68:12:9E:BC:16:58"]
+  }
+}]
