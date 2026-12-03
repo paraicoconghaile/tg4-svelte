@@ -8,7 +8,8 @@ export default {
 
     kit: {
         paths: {
-            base
+            base,
+            relative: false
         },
         adapter: adapter()
     }
