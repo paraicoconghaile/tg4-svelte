@@ -27,7 +27,10 @@
         try {
             const pu = await loadPeachUser();
 
-            const response = await pu.deleteMediaHistory(videoId);
+            // Peach requires the original Brightcove ID without the BC- prefix.
+            const mediaId = String(videoId).replace(/^BC-/, '');
+
+            const response = await pu.deleteMediaHistory(mediaId);
 
             console.log('*** DELETE HISTORY RESPONSE ***', response);
 
