@@ -305,7 +305,7 @@
                     </div>
                 </div>
                 <div class="form-field">
-                    <p for="nationality">{messages.labels.nationality}</p>
+                    <p>{messages.labels.nationality}</p>
 
                     <select id="nationality" bind:value={nationality}>
                         <option value="">Select nationality</option>
@@ -316,7 +316,7 @@
                     </select>
                 </div>
                 <div class="form-field">
-                    <p for="residence">{messages.labels.country}</p>
+                    <p>{messages.labels.country}</p>
 
                     <select id="residence" bind:value={residence}>
                         <option value="">Select country of residence</option>

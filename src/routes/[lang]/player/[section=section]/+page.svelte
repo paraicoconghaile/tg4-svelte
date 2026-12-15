@@ -10,22 +10,24 @@
     import Seo from '$lib/components/seo/Seo.svelte';
     import StructuredData from '$lib/components/seo/StructuredData.svelte';
     import { getCategorySchema } from '$lib/components/seo/schemas/category';
+    import { untrack } from 'svelte';
 
     const seoFallbackImage = 'https://www.tg4.ie/images/TG4_2024.jpg';
 
   	let { data } = $props();
     let isIrish = $derived(data.lang === 'ga');
+    let lang = $derived<'ga' | 'en'>(isIrish ? 'ga' : 'en');
     let isDiscover = $derived(data.section === 'discover' || data.section === 'aimsigh');
 
-    let series = $state(data.series ?? []);
+    let series = $state(untrack(() => data.series ?? []));
     let loadingMore = $state(false);
     let hasMore = $state(true);
     let loadMoreTrigger = $state<HTMLDivElement>();
 
-    let skip = $state(series.length);
+    let skip = $state(untrack(() => series.length));
     const limit = 24;
 
-    let currentPage = $state(`${data.lang}/${data.section}`);
+    let currentPage = $state(untrack(() => `${data.lang}/${data.section}`));
 
     let alternateUrls = $derived(getAlternateUrls(`/${data.lang}/player/${data.section}`));
 
@@ -59,8 +61,7 @@
     });
 
     async function loadMoreSeries() {
-        if (loadingMore || !hasMore) return;
-
+        if (loadingMore || !hasMore || !data.genre) return;
         loadingMore = true;
 
         try {
@@ -70,7 +71,7 @@
                 throw new Error(`Failed to load series: ${response.status}`);
             }
 
-            const result = await response.json();
+            const result: { series: (typeof series)[number][]; hasMore: boolean; } = await response.json();
             const existingSlugs = new Set(series.map((item) => item.slug));
             const newSeries = result.series.filter(
                 (item) => !existingSlugs.has(item.slug)
@@ -116,7 +117,7 @@
     }
 
     /* console.log("Section Data", JSON.stringify(data, null, 2)); */
-    console.log('GENRE RAILS API:', data.rails);
+    //console.log('GENRE RAILS API:', data.rails);
 </script>
 
 {#if isDiscover}
@@ -156,9 +157,9 @@
                 {#each genres as genre}
                     <a
                         class="discover-category"
-                        href={withBase(`/${data.lang}/player/${genre.key[data.lang]}`)}
+                        href={withBase(`/${data.lang}/player/${genre.key[lang]}`)}
                     >
-                        {genre.label[data.lang]}
+                        {genre.label[lang]}
                     </a>
                 {/each}
             </div>
@@ -189,7 +190,15 @@
             <div class="series-grid">
                 {#each series as item (item.slug)}
                     <a aria-label={isIrish ? 'Féach' : 'Watch Now'} class="series-card" href={withBase(`/${data.lang}/player/${item.slug}`)}>
-                        <img src={getImageUrl(item)} alt={item.title} onerror={(e) => {e.currentTarget.src = 'https://res.cloudinary.com/tg4/image/upload/w_700,h_395,g_faces,c_fill,f_auto,q_auto/000000.jpg';}} />
+                        <img src={getImageUrl(item)} alt={item.title}
+                        onerror={(e) => {
+                            const img = e.currentTarget as HTMLImageElement;
+
+                            if (!img.dataset.fallback) {
+                                img.dataset.fallback = 'true';
+                                img.src = 'https://res.cloudinary.com/tg4/image/upload/w_700,h_395,g_faces,c_fill,f_auto,q_auto/000000.jpg';
+                            }
+                        }} />
                         <h3>{item.title}</h3>
                         <!-- <p>{item.description}</p> -->
                     </a>

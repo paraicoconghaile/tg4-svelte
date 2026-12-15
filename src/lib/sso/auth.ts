@@ -2,7 +2,7 @@ import { goto } from '$app/navigation';
 import { loadPeachUser } from './peach';
 import { getAccountPath } from '$lib/utils/accountRoutes';
 
-export async function requireAuthentication(lang: string) {
+export async function requireAuthentication(lang: string | undefined) {
     const pu = await loadPeachUser();
 
     let authorized = false;

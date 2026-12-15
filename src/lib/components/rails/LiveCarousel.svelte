@@ -1,14 +1,15 @@
 <script lang="ts">
     import emblaCarouselSvelte from 'embla-carousel-svelte';
     import type { EmblaCarouselType } from 'embla-carousel';
+    import type { EmblaOptionsType } from 'embla-carousel';
     import irelandFlag from '$lib/assets/icons/irl_icon.svg';
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { withBase } from '$lib/utils/paths';
     import { railGlyphs } from '$lib/utils/railGlyphs';
 
     let emblaApi: EmblaCarouselType | undefined;
 
-    const options = {
+    const options: EmblaOptionsType = {
         loop: false,
         align: 'start',
         slidesToScroll: 1,
@@ -51,7 +52,7 @@
             .replaceAll('_', '-')
     );
 
-    let streams = $state(rail.items.map((item: any) => item.stream));
+    let streams = $state(untrack(() => rail.items.map((item: any) => item.stream)));
 
     let progressKey = $state(0);
 
@@ -146,7 +147,8 @@
 
     <div class="carousel-wrapper">
         <button class="arrow left" class:has-current-show={streams.some((stream: any) => stream.currentShow)} onclick={previous} aria-label="Previous live channels">‹</button>
-        <div class="embla" use:emblaCarouselSvelte={{options}} onemblaInit={onEmblaInit}>
+
+        <div class="embla" use:emblaCarouselSvelte={{options, plugins:[]}} onemblaInit={onEmblaInit}>
             <div class="embla__container">
                 <!-- {#each streams.filter((stream: any) => stream.state === 'ONAIR' && stream.currentShow) as stream} -->
                 {#each streams.filter((stream: any) => stream.state === 'ONAIR') as stream}
@@ -194,7 +196,7 @@
                                     src={programmeImage || stream.logoUrl}
                                     alt={stream.currentShow?.title || stream.stream}
                                     onerror={(event) => {
-                                        const img = event.currentTarget;
+                                        const img = event.currentTarget as HTMLImageElement;
 
                                         if (img.src !== stream.logoUrl) {
                                             img.src = stream.logoUrl;
@@ -249,6 +251,7 @@
                 {/each}
             </div>
         </div>
+        
         <button class="arrow right" class:has-current-show={streams.some((stream: any) => stream.currentShow)} onclick={next} aria-label="Next live channels">›</button>
     </div>
 </section>

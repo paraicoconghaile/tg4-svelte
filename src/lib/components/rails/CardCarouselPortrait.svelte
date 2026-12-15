@@ -1,6 +1,7 @@
 <script lang="ts">
     import emblaCarouselSvelte from 'embla-carousel-svelte';
     import type { EmblaCarouselType } from 'embla-carousel';
+    import type { EmblaOptionsType } from 'embla-carousel';
     import { withBase } from '$lib/utils/paths';
     import { railGlyphs } from '$lib/utils/railGlyphs';
     import { categoryLabels } from '$lib/config/categoryLabels';
@@ -8,7 +9,7 @@
 
     let emblaApi: EmblaCarouselType | undefined;
 
-    const options = {
+    const options: EmblaOptionsType = {
         loop: false,
         align: 'start',
         slidesToScroll: 1,
@@ -144,7 +145,8 @@
 
     <div class="carousel-wrapper">
         <button class="arrow left" onclick={previous} aria-label="Previous programmes">‹</button>
-        <div class="embla" use:emblaCarouselSvelte={{options}} onemblaInit={onEmblaInit}>
+
+        <div class="embla" use:emblaCarouselSvelte={{options, plugins:[]}} onemblaInit={onEmblaInit}>
             <div class="embla__container">
                 {#each rail.items as item}
                     {@const isSeries = item.type === 'SERIES'}
@@ -165,7 +167,7 @@
                                         src={image || 'https://res.cloudinary.com/tg4/image/upload/w_700,h_395,g_faces,c_fill,f_auto,q_auto/000000.jpg'}
                                         alt={name}
                                         onerror={(event) => {
-                                            const img = event.currentTarget;
+                                            const img = event.currentTarget as HTMLImageElement;
 
                                             if (!img.dataset.fallback) {
                                                 img.dataset.fallback = 'true';
@@ -224,6 +226,7 @@
                 {/each}
             </div>
         </div>
+        
         <button class="arrow right" onclick={next} aria-label="Next programmes">›</button>
     </div>
 </section>

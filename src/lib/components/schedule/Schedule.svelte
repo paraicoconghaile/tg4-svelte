@@ -6,6 +6,7 @@
 
     import { page } from '$app/state';
     import { withBase, stripBase } from '$lib/utils/paths';
+    import { untrack } from 'svelte';
 
     let isIrish = $derived(stripBase(page.url.pathname).startsWith('/ga'));
     let locale = $derived(isIrish ? 'ga-IE' : 'en-IE');
@@ -43,7 +44,7 @@
         );
     }); */
 
-    let schedule = $state(initialSchedule);
+    let schedule = $state(untrack(() => initialSchedule));
 
     let openProgramme = $state<number | null>(null);
     let datesContainer: HTMLDivElement;

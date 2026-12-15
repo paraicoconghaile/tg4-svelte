@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { navigation } from '$lib/config/siteNav';
+    import { navigation, type NavItem } from '$lib/config/siteNav';
     import { page } from '$app/state';
     import { withBase, stripBase } from '$lib/utils/paths';
     import { getGenreByKey } from '$lib/config/playerNav';
@@ -95,6 +95,11 @@
         return withBase(translatedPath) + page.url.search + page.url.hash;
     });
 
+    function getNavHref(item: NavItem): string | undefined {
+        const href = isIrish ? item.hrefGa : item.hrefEn;
+        return href ? withBase(href) : undefined;
+    }
+
     function closeMobileMenu() {
         mobileMenuOpen = false;
     }
@@ -129,7 +134,7 @@
                     .replace(/^O['’]/i, 'O ')
                     .split(/[\s-]+/)
                     .filter(Boolean)
-                    .map(part => part.charAt(0))
+                    .map((part: string) => part.charAt(0))
                     .join('');
 
                 userInitials = `${firstName.charAt(0)}${surnameInitials}`.toUpperCase();
@@ -176,10 +181,8 @@
                 <li class="menu-item" onmouseenter={() => openMenu = index} onmouseleave={() => openMenu = null}>
                     {#if item.children}
                         <div class="menu-parent">
-                            {#if item.hrefEn || item.hrefGa}
-                                <a href={withBase(isIrish ? item.hrefGa : item.hrefEn)}>
-                                    {isIrish ? item.titleGa : item.titleEn}
-                                </a>
+                            {#if isIrish ? item.hrefGa : item.hrefEn}
+                                <a href={getNavHref(item)}>{isIrish ? item.titleGa : item.titleEn}</a>
                             {:else}
                                 <span>{isIrish ? item.titleGa : item.titleEn}</span>
                             {/if}
@@ -196,15 +199,13 @@
                             <ul class="dropdown">
                                 {#each item.children as child}
                                     <li>
-                                        <a href={withBase(isIrish ? child.hrefGa : child.hrefEn)}>
-                                            {isIrish ? child.titleGa : child.titleEn}
-                                        </a>
+                                        <a href={getNavHref(child)}>{isIrish ? child.titleGa : child.titleEn}</a>
                                     </li>
                                 {/each}
                             </ul>
                         {/if}
                     {:else}
-                        <a href={withBase(isIrish ? item.hrefGa : item.hrefEn)}>{isIrish ? item.titleGa : item.titleEn}</a>
+                        <a href={getNavHref(item)}>{isIrish ? item.titleGa : item.titleEn}</a>
                     {/if}
                 </li>
             {/each}
@@ -242,16 +243,12 @@
                         <ul class="mobile-submenu">
                             {#each item.children as child}
                                 <li>
-                                    <a href={withBase(isIrish ? child.hrefGa : child.hrefEn)} onclick={closeMobileMenu}>
-                                        {isIrish ? child.titleGa : child.titleEn}
-                                    </a>
+                                    <a href={getNavHref(child)} onclick={closeMobileMenu}>{isIrish ? child.titleGa : child.titleEn}</a>
                                 </li>
                             {/each}
                         </ul>
                     {:else}
-                        <a href={withBase(isIrish ? item.hrefGa : item.hrefEn)} onclick={closeMobileMenu}>
-                            {isIrish ? item.titleGa : item.titleEn}
-                        </a>
+                        <a href={getNavHref(item)} onclick={closeMobileMenu}>{isIrish ? item.titleGa : item.titleEn}</a>
                     {/if}
                 </li>
             {/each}

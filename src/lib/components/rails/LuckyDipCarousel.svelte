@@ -1,11 +1,12 @@
 <script lang="ts">
     import emblaCarouselSvelte from 'embla-carousel-svelte';
     import type { EmblaCarouselType } from 'embla-carousel';
+    import type { EmblaOptionsType } from 'embla-carousel';
     import { withBase } from '$lib/utils/paths';
 
     let emblaApi: EmblaCarouselType | undefined;
 
-    const options = {
+    const options: EmblaOptionsType = {
         loop: false,
         align: 'start',
         slidesToScroll: 1,
@@ -38,11 +39,9 @@
     </div>
 
     <div class="carousel-wrapper">
-        <button class="arrow left" onclick={previous} aria-label="Previous">
-            ‹
-        </button>
+        <button class="arrow left" onclick={previous} aria-label="Previous">‹</button>
 
-        <div class="embla" use:emblaCarouselSvelte={{options}} onemblaInit={onEmblaInit}>
+        <div class="embla" use:emblaCarouselSvelte={{options, plugins:[]}} onemblaInit={onEmblaInit}>
             <div class="embla__container">
                 {#each rail.luckyDipItems as item}
                     <div class="embla__slide">
@@ -57,9 +56,7 @@
             </div>
         </div>
 
-        <button class="arrow right" onclick={next} aria-label="Next">
-            ›
-        </button>
+        <button class="arrow right" onclick={next} aria-label="Next">›</button>
     </div>
 </section>
 

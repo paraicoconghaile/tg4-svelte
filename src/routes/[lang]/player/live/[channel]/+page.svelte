@@ -5,6 +5,7 @@
     import LiveCarousel from '$lib/components/rails/LiveCarousel.svelte';
     import Seo from '$lib/components/seo/Seo.svelte';
     import StructuredData from '$lib/components/seo/StructuredData.svelte';
+    import { initialiseNielsen } from '$lib/utils/nielsen.js';
 
     let { data } = $props();
 
@@ -63,7 +64,7 @@
         return () => clearInterval(interval);
     });
 
-    let videoElement: HTMLElement | null = null;
+    let videoElement = $state<HTMLElement | null>(null);
     let player: any = null;
     let brightcovePromise: Promise<void> | null = null;
     let initId = 0;
@@ -723,7 +724,8 @@
             }
         }
 
-        const length = metadata.full_dur_frames ? Math.round(metadata.full_dur_frames / 25) : 0;
+        const frames = Number(metadata.full_dur_frames);
+        const length = Number.isFinite(frames) && frames > 0 ? Math.round(frames / 25) : 0;
 
         const airdate = metadata.start_date_time ? metadata.start_date_time.split("-").join("").replace("T", " ").split(".")[0] : '';
 
@@ -891,54 +893,7 @@
 
         // Nielsen SDK - Static Queue
         if (!nSdkInstance) {
-            !function(e,n){
-                function t(e){
-                    return "object" == typeof e ? JSON.parse(JSON.stringify(e)) : e;
-                }
-
-                e[n] = e[n] || {
-                    nlsQ: function(o,r,c){
-                        var s = e.document,
-                            a = s.createElement("script");
-
-                        a.async = 1;
-                        a.src = ("http:" === e.location.protocol ? "http:" : "https:")
-                            + "//cdn-gl.nmrodam.com/conf/" + o + ".js#name=" + r + "&ns=" + n;
-
-                        var i = s.getElementsByTagName("script")[0];
-                        i.parentNode.insertBefore(a,i);
-
-                        return e[n][r] = e[n][r] || {
-                            g: c || {},
-                            ggPM: function(o,c,s,a,i){
-                                e[n][r].q = e[n][r].q || [];
-
-                                try {
-                                    var l = t([o,c,s,a,i]);
-                                    e[n][r].q.push(l);
-                                } catch(e) {
-                                    console && console.log &&
-                                        console.log("Error: Cannot register event in Nielsen SDK queue.");
-                                }
-                            },
-                            trackEvent: function(o){
-                                e[n][r].te = e[n][r].te || [];
-
-                                try {
-                                    var c = t(o);
-                                    e[n][r].te.push(c);
-                                } catch(e) {
-                                    console && console.log &&
-                                        console.log("Error: Cannot register event in Nielsen SDK queue.");
-                                }
-                            }
-                        },
-                        e[n][r];
-                    }
-                }
-            }(window, "NOLBUNDLE");
-
-            nSdkInstance = (window as any).NOLBUNDLE.nlsQ("PFB9C2DE1-27DD-4852-8460-20BEB7AF4C96", "TG4 Beo");
+            nSdkInstance = initialiseNielsen();
         }
 
         player = bc(video);

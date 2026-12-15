@@ -1,18 +1,6 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
     import { afterNavigate } from '$app/navigation';
-
-    declare global {
-        interface Window {
-            Cookiebot?: {
-                consent?: {
-                    statistics?: boolean;
-                };
-            };
-            gtag?: (...args: any[]) => void;
-        }
-    }
 
     let lastTrackedUrl: string | null = null;
 

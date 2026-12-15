@@ -27,7 +27,7 @@ const accountRoutes = {
 
 export type AccountPage = keyof typeof accountRoutes.en;
 
-export function getAccountPath(lang: string, page: AccountPage) {
+export function getAccountPath(lang: string | undefined, page: AccountPage) {
     const locale = lang === 'ga' ? 'ga' : 'en';
     const section = locale === 'ga' ? 'cuntas' : 'account';
 

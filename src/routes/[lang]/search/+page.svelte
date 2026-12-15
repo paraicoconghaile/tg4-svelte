@@ -1,5 +1,6 @@
 <script lang="ts">
     import { withBase } from '$lib/utils/paths';
+    import { untrack } from 'svelte';
 
     let { data } = $props();
 
@@ -12,7 +13,7 @@
     let selectedRating = $state('');
     let selectedType = $state('');
 
-    let results = $state(data.results ?? []);
+    let results = $state(untrack(() => data.results ?? []));
     let loading = $state(false);
     let searchError = $state('');
     
@@ -370,9 +371,6 @@
     padding: 3px 6px;
     border: 1px solid currentColor;
 } */
-
-.search-card:hover h3 {
-}
 
 @media (max-width: 1000px) {
     .search-results {

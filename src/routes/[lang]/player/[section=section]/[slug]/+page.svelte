@@ -1,10 +1,11 @@
 <script lang="ts">
     import { withBase } from '$lib/utils/paths';
     import BookmarkButton from '$lib/components/sso/BookmarkButton.svelte';
+    import { untrack } from 'svelte';
 
     let { data } = $props();
     let isIrish = $derived(data.lang === 'ga');
-    let selectedSeason = $state(data.seasons[0]);
+    let selectedSeason = $state(untrack(() => data.seasons[0]));
     let seasonDropdownOpen = $state(false);
     let visibleEpisodes = $state(8);
 
@@ -35,7 +36,7 @@
         visibleEpisodes += 8;
     }
 
-    let loadMoreTrigger: HTMLDivElement;
+    let loadMoreTrigger = $state<HTMLDivElement>();
 
     $effect(() => {
         // Re-run whenever the selected season changes
@@ -63,11 +64,12 @@
         return () => observer.disconnect();
     });
 
-    const poster =
+    const poster = $derived(
         data.series.categories.image?.xlarge ??
         data.series.series.mainImage?.large ??
         data.series.series.poster ??
-        'https://res.cloudinary.com/tg4/image/upload/w_1440,h_810,g_faces,c_fill,f_auto,q_auto/000000.jpg';
+        'https://res.cloudinary.com/tg4/image/upload/w_1440,h_810,g_faces,c_fill,f_auto,q_auto/000000.jpg'
+    );
 
     const description = $derived(data.lang === 'ga' ? data.series.series.descGa : data.series.series.descEn);
 
@@ -95,7 +97,7 @@
 <section class="episode-page">
     <!-- Hero -->
     <section class="episode-hero">
-        <img class="hero-image" src={poster} alt={data.seriesTitle} />
+        <img class="hero-image" src={poster} alt={data.series.series.name ?? ''} />
         <div class="hero-overlay">
             <div class="hero-content">
                 <h1>{data.series.series.name}</h1>
@@ -144,7 +146,7 @@
                             </svg>
                         </button>
                         
-                        <BookmarkButton bookmark={data.slug} lang={data.lang} onReady={registerBookmarkModal} />
+                        <BookmarkButton bookmark={data.slug} lang={isIrish ? 'ga' : 'en'} onReady={registerBookmarkModal} />
                     </div>
                 </div>
             </div>
@@ -189,7 +191,15 @@
                     <article class="episode">
                         <div class="episode-media">
                             <a aria-label={isIrish ? 'Seinn' : 'Play'} href={withBase(`/${data.lang}/player/${data.slug}/${ep.episodeID}`)}>
-                                <img class="episode-image" src={getImageUrl(ep)} alt={ep.title} onerror={(e) => {e.currentTarget.src = 'https://res.cloudinary.com/tg4/image/upload/w_700,h_395,g_faces,c_fill,f_auto,q_auto/000000.jpg';}} />
+                                <img class="episode-image" src={getImageUrl(ep)} alt={ep.title}
+                                onerror={(e) => {
+                                    const img = e.currentTarget as HTMLImageElement;
+
+                                    if (!img.dataset.fallback) {
+                                        img.dataset.fallback = 'true';
+                                        img.src = 'https://res.cloudinary.com/tg4/image/upload/w_700,h_395,g_faces,c_fill,f_auto,q_auto/000000.jpg';
+                                    }
+                                }} />
                             </a>
 
                             <a aria-label={isIrish ? 'Seinn' : 'Play'} href={withBase(`/${data.lang}/player/${data.slug}/${ep.episodeID}`)}>

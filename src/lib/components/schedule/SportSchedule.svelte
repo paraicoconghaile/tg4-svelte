@@ -135,8 +135,12 @@
                                             src={`https://res.cloudinary.com/tg4/image/upload/w_700,h_395,g_faces,c_fill,f_auto,q_auto/${imageCode}.jpg`}
                                             alt={item.title}
                                             onerror={(event) => {
-                                                event.currentTarget.src =
-                                                    'https://d1og0s8nlbd0hm.cloudfront.net/images/TG4-Sport.png';
+                                                const img = event.currentTarget as HTMLImageElement;
+
+                                                if (!img.dataset.fallback) {
+                                                    img.dataset.fallback = 'true';
+                                                    img.src = 'https://d1og0s8nlbd0hm.cloudfront.net/images/TG4-Sport.png';
+                                                }
                                             }}
                                         />
                                     </div>

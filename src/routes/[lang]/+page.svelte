@@ -10,7 +10,7 @@
     import LuckyDipCarousel from '$lib/components/rails/LuckyDipCarousel.svelte';
     import StaffReview from '$lib/components/rails/StaffReview.svelte';
     import Footer from '$lib/components/layout/Footer.svelte';
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
     import { withBase } from '$lib/utils/paths';
     import Seo from '$lib/components/seo/Seo.svelte';
     import StructuredData from '$lib/components/seo/StructuredData.svelte';
@@ -19,7 +19,7 @@
     let { data } = $props();
     let isIrish = $derived(data.lang === 'ga');
 
-    let rails = $state(data.rails.rails);
+    let rails = $state(untrack(() => data.rails.rails));
 
     onMount(async () => {
         try {
@@ -37,6 +37,7 @@
             if (!response.ok) return;
 
             const items = await response.json();
+            console.log('CONTINUE WATCHING ITEM:', items[0]);
 
             rails = rails.map((rail) =>
                 rail.type === 'CONTINUE_WATCHING'

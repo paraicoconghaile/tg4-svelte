@@ -136,9 +136,6 @@
     .overlay {
         padding: 0 20px;
     }
-    .marketing-action {
-        /* no longer positioned from bottom */
-    }
     .marketing-button {
         padding: 10px 20px;
     }

@@ -115,15 +115,17 @@ async function fetchTg4Api<T>(url: string, init?: RequestInit): Promise<Tg4ApiRe
     const response = await fetch(url, init);
 
     if (!response.ok) {
+        console.error('*** TG4 API REQUEST FAILED ***', {endpoint: new URL(url).pathname, status: response.status, region: new Headers(init?.headers).get('X-TG4-Region')});
+
         if (response.status === 451) {
             error(451, 'Content not available in your region');
         }
 
         if ([400, 404, 410].includes(response.status)) {
-            throw error(404, 'Content not found');
+            error(404, 'Content not found');
         }
 
-        throw new Error(`TG4 API Error: ${response.status}`);
+        throw new Tg4ApiError(response.status);
     }
 
     const territory = getTg4Territory(response);
@@ -139,6 +141,8 @@ const apiCache = new Map<string, {
 }>();
 
 const pendingRequests = new Map<string, Promise<any>>();
+
+const pendingVideoRequests = new Map<string, Promise<Tg4ApiResponse<Tg4VideoResponse>>>();
 
 const apiRetryCooldowns = new Map<string, number>();
 
@@ -311,7 +315,14 @@ async function getCachedApiData(key: string, url: string, ttl: number, notFoundO
     return structuredClone(await pending);
 }
 
-export async function getGenre(genre: string, skip = 0, limit = 24, region: Region = 'WW') {
+export interface GenreProgramme {
+    slug: string;
+    name: string;
+    descGa?: string;
+    descEn?: string;
+}
+
+export async function getGenre(genre: string, skip = 0, limit = 24, region: Region = 'WW'): Promise<GenreProgramme[]> {
     const url =
         `https://api.tg4dev.com/api/series?skip=${skip}&limit=${limit}&category=${encodeURIComponent(genre)}&sites=TG4`;
 
@@ -324,7 +335,38 @@ export async function getGenre(genre: string, skip = 0, limit = 24, region: Regi
     );
 }
 
-export async function getSeriesVideos(seriesTitle: string, seasonNumber: number, region: Region = 'WW') {
+export interface SeriesVideo {
+    displayTitle: string;
+    vid: string;
+    episodeNumber: number;
+    seasonNumber: number;
+    duration: number;
+    geoRestricted: boolean;
+    contentRating: string;
+    pCode: string;
+
+    customFields: {
+        s_prodcode: string;
+        seriesdescg?: string;
+        seriesdesce?: string;
+    };
+
+    image?: {
+        original?: string;
+        large?: string;
+        xLarge?: string;
+    };
+
+    poster?: string;
+    descriptionGa?: string;
+    descriptionEn?: string;
+}
+
+export interface SeriesVideosResponse {
+    videos?: SeriesVideo[];
+}
+
+export async function getSeriesVideos(seriesTitle: string, seasonNumber: number, region: Region = 'WW'): Promise<SeriesVideosResponse | null> {
     const url =
         `https://api.tg4dev.com/api/series/${encodeURIComponent(seriesTitle)}/${seasonNumber}`;
 
@@ -354,16 +396,65 @@ export async function getVideo(videoId: string) {
 }
 
 export async function getVideoWithTerritory(videoId: string, region: Region = 'WW') {
-    const url = `https://api.tg4dev.com/api/videos/${videoId}`;
+    const key = `video:${region}:${videoId}`;
+    const url = `https://api.tg4dev.com/api/videos/${encodeURIComponent(videoId)}`;
 
-    return fetchTg4Api<Tg4VideoResponse>(url, {
-        headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': API_KEY,
-            'X-TG4-Region': region
-        },
-        signal: AbortSignal.timeout(API_TIMEOUT)
-    });
+    const now = Date.now();
+    const retryAfter = apiRetryCooldowns.get(key);
+
+    // Avoid repeated requests following a temporary API failure
+    if (retryAfter !== undefined) {
+        if (now < retryAfter) {
+            throw new Tg4ApiError(
+                503,
+                'Video API temporarily unavailable'
+            );
+        }
+
+        apiRetryCooldowns.delete(key);
+    }
+
+    let pending = pendingVideoRequests.get(key);
+
+    // Share simultaneous requests for the same video and region
+    if (!pending) {
+        pending = (async () => {
+            try {
+                const result = await fetchTg4Api<Tg4VideoResponse>(
+                    url,
+                    {
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-api-key': API_KEY,
+                            'X-TG4-Region': region
+                        },
+                        signal: AbortSignal.timeout(API_TIMEOUT)
+                    }
+                );
+
+                apiRetryCooldowns.delete(key);
+
+                return result;
+
+            } catch (error) {
+                if (isTemporaryApiFailure(error)) {
+                    setApiRetryCooldown(key);
+
+                    console.warn(
+                        `Video API retry cooldown: ${key}`
+                    );
+                }
+
+                throw error;
+            }
+        })().finally(() => {
+            pendingVideoRequests.delete(key);
+        });
+
+        pendingVideoRequests.set(key, pending);
+    }
+
+    return structuredClone(await pending);
 }
 
 export async function getSeries(slug: string, region: Region = 'WW') {
@@ -378,7 +469,18 @@ export async function getSeries(slug: string, region: Region = 'WW') {
     );
 }
 
-export async function getRails(region: Region = 'WW') {
+export interface HomeRail {
+    type: string;
+    items: any[];
+    showItemsAsBoxset?: boolean;
+    showCategoryOnSeries?: boolean;
+}
+
+export interface HomeRailsResponse {
+    rails: HomeRail[];
+}
+
+export async function getRails(region: Region = 'WW'): Promise<HomeRailsResponse> {
     const cache = railsCaches[region];
     const now = Date.now();
 
