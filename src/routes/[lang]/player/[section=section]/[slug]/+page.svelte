@@ -63,11 +63,14 @@
         return () => observer.disconnect();
     });
 
-    const poster =
-        data.series.categories.image?.xlarge ??
+    const fallbackPoster = 'https://res.cloudinary.com/tg4/image/upload/w_1440,h_810,g_faces,c_fill,f_auto,q_auto/000000.jpg';
+
+    const poster = $derived(
+        data.series.categories?.image?.xLarge ??
         data.series.series.mainImage?.large ??
         data.series.series.poster ??
-        'https://res.cloudinary.com/tg4/image/upload/w_1440,h_810,g_faces,c_fill,f_auto,q_auto/000000.jpg';
+        fallbackPoster
+    );
 
     const description = $derived(data.lang === 'ga' ? data.series.series.descGa : data.series.series.descEn);
 
@@ -95,7 +98,18 @@
 <section class="episode-page">
     <!-- Hero -->
     <section class="episode-hero">
-        <img class="hero-image" src={poster} alt={data.seriesTitle} />
+        <img
+            class="hero-image"
+            src={poster}
+            alt={data.seriesTitle}
+            onerror={(event) => {
+                const img = event.currentTarget;
+
+                if (img.src !== fallbackPoster) {
+                    img.src = fallbackPoster;
+                }
+            }}
+        />
         <div class="hero-overlay">
             <div class="hero-content">
                 <h1>{data.series.series.name}</h1>
